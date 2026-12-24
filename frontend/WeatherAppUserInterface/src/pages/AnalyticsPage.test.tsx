@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnalyticsPage } from './AnalyticsPage';
 import { useAuth } from '../auth/useAuth';
 import { account } from '../auth/appwriteClient';
@@ -29,7 +29,17 @@ function sampleSelections(overrides: Partial<Selections> = {}): Selections {
   };
 }
 
+// A fixed "today" so the 7-day start rule doesn't depend on when the tests run. Only Date is
+// faked - userEvent still needs real timers. Earliest allowed start: 2025-12-28.
+const TODAY = new Date('2026-01-03T12:00:00Z');
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(TODAY);
   vi.mocked(useAuth).mockReturnValue({
     status: 'authenticated',
     hasCitySiteSelection: true,
@@ -110,11 +120,41 @@ describe('AnalyticsPage - submitting (UC8 step 4-6)', () => {
     render(<AnalyticsPage />);
     await userEvent.click(await screen.findByLabelText('Athens, Greece'));
     await userEvent.click(screen.getByLabelText('Open-Meteo'));
-    await userEvent.type(screen.getByLabelText('Start date'), '2025-01-01');
-    await userEvent.type(screen.getByLabelText('End date'), '2026-01-03');
+    await userEvent.type(screen.getByLabelText('Start date'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('End date'), '2027-01-03');
 
     expect(screen.getByText('The date range must not exceed 366 days.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Request analytics' })).toBeDisabled();
+  });
+
+  it('disables submit and shows an inline error when start is more than 7 days ago', async () => {
+    render(<AnalyticsPage />);
+    await userEvent.click(await screen.findByLabelText('Athens, Greece'));
+    await userEvent.click(screen.getByLabelText('Open-Meteo'));
+    await userEvent.type(screen.getByLabelText('Start date'), '2025-12-27');
+    await userEvent.type(screen.getByLabelText('End date'), '2026-01-03');
+
+    expect(
+      screen.getByText('Start date must be within the last 7 days (from 2025-12-28).'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Request analytics' })).toBeDisabled();
+  });
+
+  it('accepts a start date on the oldest kept day', async () => {
+    render(<AnalyticsPage />);
+    await userEvent.click(await screen.findByLabelText('Athens, Greece'));
+    await userEvent.click(screen.getByLabelText('Open-Meteo'));
+    await userEvent.type(screen.getByLabelText('Start date'), '2025-12-28');
+    await userEvent.type(screen.getByLabelText('End date'), '2026-01-03');
+
+    expect(screen.queryByText(/Start date must be within/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Request analytics' })).toBeEnabled();
+  });
+
+  it('limits the start date picker to the last 7 days', async () => {
+    render(<AnalyticsPage />);
+
+    expect(await screen.findByLabelText('Start date')).toHaveAttribute('min', '2025-12-28');
   });
 
   it('submits the picked cityIds, serviceIds and date range', async () => {
@@ -141,7 +181,7 @@ describe('AnalyticsPage - submitting (UC8 step 4-6)', () => {
 
   it('A1: surfaces a validation error from the backend', async () => {
     vi.mocked(requestAnalytics).mockRejectedValue(
-      new Error('Start must be on or before end, and the range must not exceed 366 days.'),
+      new Error('Start must be within the last 7 days and on or before end, and the range must not exceed 366 days.'),
     );
     render(<AnalyticsPage />);
     await fillValidForm();
@@ -149,7 +189,7 @@ describe('AnalyticsPage - submitting (UC8 step 4-6)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Request analytics' }));
 
     expect(
-      await screen.findByText('Start must be on or before end, and the range must not exceed 366 days.'),
+      await screen.findByText('Start must be within the last 7 days and on or before end, and the range must not exceed 366 days.'),
     ).toBeInTheDocument();
   });
 

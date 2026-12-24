@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using WeatherUserActions.Analytics;
 using WeatherUserActions.AppwriteServices;
 using WeatherUserActions.Dtos;
@@ -15,11 +15,17 @@ namespace WeatherUserActions.Services
         // maximum number of days the range may span, counted inclusively.
         private const int MaxDateRangeDays = 366;
 
+        // PredictionUpdater deletes forecasts 7 days after their Timestamp (FORECAST_RETENTION_DAYS
+        // in its pipeline/cleanup.ts - change both together). So the range must start within the
+        // last 7 days, today included, or the report would silently miss the deleted days.
+        private const int ForecastRetentionDays = 7;
+
         private readonly IAppwriteAuthService _appwriteAuthService;
         private readonly IAppwriteUsersService _appwriteUsersService;
         private readonly IAnalyticsRepository _analyticsRepository;
         private readonly IAnalyticsReportRenderer _reportRenderer;
         private readonly IEmailSender _emailSender;
+        private readonly TimeProvider _timeProvider;
         private readonly ILogger<AnalyticsService> _logger;
 
         public AnalyticsService(
@@ -28,6 +34,7 @@ namespace WeatherUserActions.Services
             IAnalyticsRepository analyticsRepository,
             IAnalyticsReportRenderer reportRenderer,
             IEmailSender emailSender,
+            TimeProvider timeProvider,
             ILogger<AnalyticsService> logger)
         {
             _appwriteAuthService = appwriteAuthService;
@@ -35,6 +42,7 @@ namespace WeatherUserActions.Services
             _analyticsRepository = analyticsRepository;
             _reportRenderer = reportRenderer;
             _emailSender = emailSender;
+            _timeProvider = timeProvider;
             _logger = logger;
         }
 
@@ -66,7 +74,11 @@ namespace WeatherUserActions.Services
             }
 
             var rangeDays = request.DateRangeEnd.DayNumber - request.DateRangeStart.DayNumber + 1;
-            if (request.DateRangeStart > request.DateRangeEnd || rangeDays > MaxDateRangeDays)
+            var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+            var earliestStart = today.AddDays(-(ForecastRetentionDays - 1));
+            if (request.DateRangeStart > request.DateRangeEnd
+                || rangeDays > MaxDateRangeDays
+                || request.DateRangeStart < earliestStart)
             {
                 return RequestAnalyticsResult.InvalidDateRange();
             }

@@ -21,8 +21,12 @@ namespace WeatherUserActions.Repositories
         {
             try
             {
-                var forecastExists = await _db.Forecasts.AnyAsync(forecast => forecast.ForecastId == forecastId, cancellationToken);
-                if (!forecastExists)
+                // Nullable so "no such forecast" is distinguishable from a real CitySiteId.
+                var citySiteId = await _db.Forecasts
+                    .Where(forecast => forecast.ForecastId == forecastId)
+                    .Select(forecast => (int?)forecast.CitySiteId)
+                    .SingleOrDefaultAsync(cancellationToken);
+                if (citySiteId is null)
                 {
                     return (true, false);
                 }
@@ -37,6 +41,7 @@ namespace WeatherUserActions.Repositories
                     {
                         UserId = userId,
                         ForecastId = forecastId,
+                        CitySiteId = citySiteId.Value,
                         Value = value,
                         CreatedAt = now,
                         UpdatedAt = now,

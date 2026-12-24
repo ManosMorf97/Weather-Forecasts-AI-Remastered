@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using WeatherUserActions.Analytics;
 using WeatherUserActions.AppwriteServices;
@@ -21,6 +21,8 @@ builder.Services.AddHttpClient();
 builder.Services.AddSingleton<IAppwriteAuthService, AppwriteAuthService>();
 builder.Services.AddSingleton<IAppwriteUsersService, AppwriteUsersService>();
 builder.Services.AddSingleton<IAnalyticsReportRenderer, AnalyticsReportRenderer>();
+// The real clock. Tests pass a fixed one so date rules don't depend on when they run.
+builder.Services.AddSingleton(TimeProvider.System);
 
 // Real SMTP delivery only when a mail host is configured; otherwise log the message.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Host"]))

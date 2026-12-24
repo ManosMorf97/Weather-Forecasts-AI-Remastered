@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,6 +24,8 @@ namespace WeatherUserActions.Tests
     {
         private static readonly DateOnly RangeStart = new(2026, 8, 1);
         private static readonly DateOnly RangeEnd = new(2026, 8, 31);
+        // "Today" for the 7-day start rule. Every range below starts on or after it.
+        private static readonly DateOnly Today = new(2026, 1, 1);
         private const string UserEmail = "user@example.test";
 
         private readonly SqlServerFixture _fixture;
@@ -141,6 +143,30 @@ namespace WeatherUserActions.Tests
 
             var problem = Assert.IsType<ObjectResult>(result);
             Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        }
+
+        [Fact]
+        public async Task RequestAnalytics_StartMoreThan7DaysAgo_ReturnsBadRequestAndStoresNothing()
+        {
+            var uid = UniqueUid();
+            await SeedUserAsync(uid);
+            var serviceId = await SeedServiceAsync();
+            var cityId = await SeedCityAsync("Athens", "Greece");
+            await SeedSelectionAsync(uid, cityId, serviceId);
+
+            await using var db = _fixture.CreateDbContext();
+            var controller = CreateController(db, FakeAppwriteAuthService.ReturningUid(uid), bearerToken: "token");
+
+            var result = await controller.RequestAnalytics(
+                new RequestAnalyticsRequest([cityId], [serviceId], Today.AddDays(-7), Today),
+                CancellationToken.None);
+
+            var problem = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+
+            await using var verifyDb = _fixture.CreateDbContext();
+            Assert.Equal(0, await verifyDb.AnalyticsReportBatches.CountAsync());
+            Assert.Equal(0, await verifyDb.AnalyticsReports.CountAsync());
         }
 
         [Fact]
@@ -664,6 +690,7 @@ namespace WeatherUserActions.Tests
                 repository,
                 new AnalyticsReportRenderer(),
                 emailSender,
+                FixedTimeProvider.On(Today),
                 NullLogger<AnalyticsService>.Instance);
 
             await service.ProcessQueuedReportsAsync(CancellationToken.None);
@@ -745,6 +772,7 @@ namespace WeatherUserActions.Tests
                 repository,
                 new AnalyticsReportRenderer(),
                 new FakeEmailSender(),
+                FixedTimeProvider.On(Today),
                 NullLogger<AnalyticsService>.Instance);
 
             var controller = new AnalyticsController(service)

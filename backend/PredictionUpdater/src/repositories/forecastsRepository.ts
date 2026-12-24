@@ -78,6 +78,14 @@ export class ForecastsRepository {
     return result.count;
   }
 
+  // Removes every forecast whose Timestamp is before `cutoff`. The database's foreign keys do
+  // the rest: their Notifications are deleted (Cascade), their Ratings are kept with
+  // ForecastId = NULL (SetNull) so they still count toward the service's average.
+  async deleteOlderThan(cutoff: Date): Promise<number> {
+    const result = await this.db.forecast.deleteMany({ where: { timestamp: { lt: cutoff } } });
+    return result.count;
+  }
+
   async updateValues(forecastId: number, row: ForecastRow, retrievedAt: Date): Promise<void> {
     await this.db.forecast.update({
       where: { forecastId },

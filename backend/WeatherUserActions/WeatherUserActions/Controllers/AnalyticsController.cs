@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using WeatherUserActions.Dtos;
 using WeatherUserActions.Services;
 using WeatherUserActions.Services.Results;
@@ -42,7 +42,7 @@ namespace WeatherUserActions.Controllers
                 RequestAnalyticsStatus.InvalidDateRange => Problem(
                     statusCode: StatusCodes.Status400BadRequest,
                     title: "Invalid date range",
-                    detail: "Start must be on or before end, and the range must not exceed 366 days."),
+                    detail: "Start must be within the last 7 days and on or before end, and the range must not exceed 366 days."),
                 RequestAnalyticsStatus.Failed => Problem(
                     statusCode: StatusCodes.Status500InternalServerError,
                     title: "Failed to queue analytics",

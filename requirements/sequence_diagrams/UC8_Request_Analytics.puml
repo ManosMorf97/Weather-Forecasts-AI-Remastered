@@ -30,7 +30,7 @@ alt E1: JWT invalid
 else Valid
   Auth --> UserServer: user_id
 
-  UserServer -> UserServer: Validate params\n(non-empty cities/services,\nstart <= end, range <= 366 days)
+  UserServer -> UserServer: Validate params\n(non-empty cities/services,\nstart <= end, range <= 366 days,\nstart within last 7 days)
   alt A1: Invalid parameters
     UserServer --> Frontend: 400 (specific reason)
     Frontend -> User: Show error (return to form)

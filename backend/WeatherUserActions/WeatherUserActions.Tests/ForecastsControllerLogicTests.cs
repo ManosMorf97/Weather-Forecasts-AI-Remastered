@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -411,6 +411,7 @@ namespace WeatherUserActions.Tests
             Assert.Equal(4, rating.Value);
             Assert.Equal(rating.CreatedAt, rating.UpdatedAt);
             Assert.Equal(rating.ForecastId, forecastId);
+            Assert.Equal(citySiteId, rating.CitySiteId);
         }
 
         [Fact]
@@ -450,6 +451,7 @@ namespace WeatherUserActions.Tests
             Assert.Equal(originalCreatedAt, rating.CreatedAt);
             Assert.True(rating.UpdatedAt > rating.CreatedAt);
             Assert.Equal(rating.ForecastId, forecastId);
+            Assert.Equal(citySiteId, rating.CitySiteId);
         }
 
         // --- RemoveRating (UC7 A2) ---
@@ -601,10 +603,15 @@ namespace WeatherUserActions.Tests
         private async Task SeedRatingAsync(string uid, int forecastId, int value)
         {
             await using var db = _fixture.CreateDbContext();
+            var citySiteId = await db.Forecasts
+                .Where(forecast => forecast.ForecastId == forecastId)
+                .Select(forecast => forecast.CitySiteId)
+                .SingleAsync();
             db.Ratings.Add(new Rating
             {
                 UserId = uid,
                 ForecastId = forecastId,
+                CitySiteId = citySiteId,
                 Value = value,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,

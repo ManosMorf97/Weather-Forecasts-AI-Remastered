@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -301,10 +301,15 @@ namespace WeatherUserActions.Tests
         private async Task SeedRatingAsync(string uid, int forecastId, int value)
         {
             await using var db = _fixture.CreateDbContext();
+            var citySiteId = await db.Forecasts
+                .Where(forecast => forecast.ForecastId == forecastId)
+                .Select(forecast => forecast.CitySiteId)
+                .SingleAsync();
             db.Ratings.Add(new Rating
             {
                 UserId = uid,
                 ForecastId = forecastId,
+                CitySiteId = citySiteId,
                 Value = value,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,

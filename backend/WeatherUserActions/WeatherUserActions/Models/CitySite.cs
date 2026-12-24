@@ -19,5 +19,6 @@ namespace WeatherUserActions.Models
 
         public ICollection<UserCitySite> UserCitySites { get; set; } = new List<UserCitySite>();
         public ICollection<Forecast> Forecasts { get; set; } = new List<Forecast>();
+        public ICollection<Rating> Ratings { get; set; } = new List<Rating>();
     }
 }

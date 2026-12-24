@@ -45,7 +45,7 @@ This document captures functional and non-functional requirements, actors, use c
 - Availability: high availability for critical features (search, alerts delivery).
 - Consistency: ensure ratings-driven aggregates are eventually consistent after updates.
 - Security & Privacy: protect user data, authenticate partner pushes (API keys, mutual TLS, or signed requests), rate-limit APIs.
-- Data retention: define retention policy for forecasts and ratings (e.g., keep raw forecasts for 30 days, aggregates longer).
+- Data retention: PredictionUpdater deletes forecasts 7 days after their timestamp, at the start of every cycle. Their notifications go with them; their ratings are kept (unlinked from the forecast, still tied to the city + service) so service averages are unaffected. Analytics therefore only accepts ranges starting within the last 7 days.
 - Localisation: support timezones and localization for area names and times.
 
 ## Use Cases (brief)

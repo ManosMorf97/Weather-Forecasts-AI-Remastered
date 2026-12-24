@@ -74,6 +74,8 @@ export async function startTestDb(): Promise<TestDb> {
 
 // Delete every row, children before parents, so each test starts from an empty database.
 export async function truncateAll(prisma: PrismaClient): Promise<void> {
+  // Ratings first: CitySite -> Ratings is NoAction, so citySite.deleteMany would be blocked.
+  await prisma.ratings.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.forecast.deleteMany();
   await prisma.userCitySite.deleteMany();

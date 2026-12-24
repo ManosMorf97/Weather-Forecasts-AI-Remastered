@@ -51,6 +51,7 @@ model CitySite {
   city          City               @relation(fields: [cityId], references: [cityId], onDelete: Cascade, onUpdate: NoAction, map: "FK_CitySites_Cities_CityId")
   service       ForecastingService @relation(fields: [serviceId], references: [serviceId], onDelete: Cascade, onUpdate: NoAction, map: "FK_CitySites_ForecastingServices_ServiceId")
   forecasts     Forecast[]
+  Ratings       Ratings[]
   userCitySites UserCitySite[]
 
   @@unique([cityId, serviceId], map: "IX_CitySites_CityId_ServiceId")
@@ -181,15 +182,18 @@ model AnalyticsReports {
 }
 
 model Ratings {
-  RatingId   Int      @id(map: "PK_Ratings") @default(autoincrement())
-  UserId     String   @db.NVarChar(128)
-  ForecastId Int
+  RatingId   Int       @id(map: "PK_Ratings") @default(autoincrement())
+  UserId     String    @db.NVarChar(128)
+  ForecastId Int?
   Value      Int
   CreatedAt  DateTime
   UpdatedAt  DateTime
-  Forecasts  Forecast @relation(fields: [ForecastId], references: [forecastId], onDelete: Cascade, onUpdate: NoAction, map: "FK_Ratings_Forecasts_ForecastId")
-  Users      User     @relation(fields: [UserId], references: [userId], onDelete: Cascade, onUpdate: NoAction, map: "FK_Ratings_Users_UserId")
+  CitySiteId Int
+  CitySites  CitySite  @relation(fields: [CitySiteId], references: [citySiteId], onUpdate: NoAction, map: "FK_Ratings_CitySites_CitySiteId")
+  Forecasts  Forecast? @relation(fields: [ForecastId], references: [forecastId], onUpdate: NoAction, map: "FK_Ratings_Forecasts_ForecastId")
+  Users      User      @relation(fields: [UserId], references: [userId], onDelete: Cascade, onUpdate: NoAction, map: "FK_Ratings_Users_UserId")
 
-  @@unique([UserId, ForecastId], map: "IX_Ratings_UserId_ForecastId")
+  @@unique([UserId, ForecastId], map: "IX_Ratings_UserId_ForecastId", where: raw("([ForecastId] IS NOT NULL)"))
   @@index([ForecastId], map: "IX_Ratings_ForecastId")
+  @@index([CitySiteId], map: "IX_Ratings_CitySiteId")
 }

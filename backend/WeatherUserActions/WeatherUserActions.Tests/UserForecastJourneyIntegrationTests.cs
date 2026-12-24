@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -133,13 +133,13 @@ namespace WeatherUserActions.Tests
 
             var ratings = await verifyDb.Ratings
                 .Where(rating => rating.UserId == uid)
-                .Include(rating => rating.Forecast).ThenInclude(forecast => forecast.CitySite).ThenInclude(citySite => citySite.City)
-                .Include(rating => rating.Forecast).ThenInclude(forecast => forecast.CitySite).ThenInclude(citySite => citySite.Service)
+                .Include(rating => rating.CitySite).ThenInclude(citySite => citySite.City)
+                .Include(rating => rating.CitySite).ThenInclude(citySite => citySite.Service)
                 .ToListAsync();
             var persistedRating = Assert.Single(ratings);
             Assert.Equal(parisForecastId, persistedRating.ForecastId);
-            Assert.Equal("Paris", persistedRating.Forecast.CitySite.City.Name);
-            Assert.Equal("OpenWeather", persistedRating.Forecast.CitySite.Service.Name);
+            Assert.Equal("Paris", persistedRating.CitySite.City.Name);
+            Assert.Equal("OpenWeather", persistedRating.CitySite.Service.Name);
             Assert.Equal(5, persistedRating.Value);
         }
 

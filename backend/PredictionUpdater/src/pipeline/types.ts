@@ -39,6 +39,11 @@ export interface NotificationResult {
   emailsMissing: number;
 }
 
+// Outcome of the cleanup step (forecasts past the retention window).
+export interface CleanupResult {
+  deleted: number;
+}
+
 // Everything runCycle needs injected (composition root wires these in main.ts).
 export interface CycleDeps {
   registry: Map<string, WeatherProvider>;
@@ -55,6 +60,8 @@ export interface CycleResult {
   poll?: PollingResult;
   store?: StorageResult;
   notify?: NotificationResult;
+  // Undefined when the cleanup step failed - it never stops the rest of the cycle.
+  cleanup?: CleanupResult;
   // E1: every attempted service failed this cycle.
   allServicesFailed: boolean;
 }

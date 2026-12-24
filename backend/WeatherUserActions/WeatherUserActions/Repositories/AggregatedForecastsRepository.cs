@@ -30,6 +30,8 @@ namespace WeatherUserActions.Repositories
                 // and Ratings *are* one-to-many off CitySite, so joining those directly would fan out
                 // against each other. Ratings are never time-filtered - a service's average rating is
                 // an all-time signal of its reliability, independent of which forecast is upcoming.
+                // They're read straight off CitySite (not via Forecasts) so ratings whose forecast
+                // was already deleted still count.
                 var candidates = await _db.UserCitySites
                     .Where(userCitySite => userCitySite.UserId == userId)
                     .Select(userCitySite => new CitySiteCandidate(
@@ -40,8 +42,8 @@ namespace WeatherUserActions.Repositories
                         userCitySite.CitySite.Service.Name,
                         userCitySite.CitySite.Forecasts.Any(),
                         userCitySite.CitySite.Forecasts.Any(forecast => forecast.Timestamp >= now),
-                        userCitySite.CitySite.Forecasts.SelectMany(forecast => forecast.Ratings).Count(),
-                        userCitySite.CitySite.Forecasts.SelectMany(forecast => forecast.Ratings).Average(rating => (decimal?)rating.Value)))
+                        userCitySite.CitySite.Ratings.Count(),
+                        userCitySite.CitySite.Ratings.Average(rating => (decimal?)rating.Value)))
                     .ToListAsync(cancellationToken);
 
                 if (candidates.Count == 0)

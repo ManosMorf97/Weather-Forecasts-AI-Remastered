@@ -13,6 +13,18 @@ import { requestAnalytics } from '../api/analyticsApi';
 // before submitting rather than from the 400 response.
 const MAX_DATE_RANGE_DAYS = 366;
 
+// Forecasts are deleted 7 days after their timestamp, so the backend rejects a range that starts
+// earlier - the report would silently miss those days. "Today" is taken in UTC to match the backend.
+const FORECAST_RETENTION_DAYS = 7;
+
+// The oldest start date still fully covered by stored forecasts, as YYYY-MM-DD.
+function earliestStartDate(now: Date = new Date()): string {
+  const earliest = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (FORECAST_RETENTION_DAYS - 1)),
+  );
+  return earliest.toISOString().slice(0, 10);
+}
+
 // Browsers only open the calendar from the tiny icon by default; open it on any click in the box.
 function openDatePicker(event: MouseEvent<HTMLInputElement>) {
   try {
@@ -22,7 +34,11 @@ function openDatePicker(event: MouseEvent<HTMLInputElement>) {
   }
 }
 
-function dateRangeErrorFor(start: string, end: string): string | null {
+function dateRangeErrorFor(start: string, end: string, earliestStart: string): string | null {
+  // Checked before the end date is picked, so the user hears about it straight away.
+  if (start && start < earliestStart) {
+    return `Start date must be within the last ${FORECAST_RETENTION_DAYS} days (from ${earliestStart}).`;
+  }
   if (!start || !end) {
     return null;
   }
@@ -127,7 +143,8 @@ export function AnalyticsPage() {
     });
   }
 
-  const dateRangeError = dateRangeErrorFor(dateRangeStart, dateRangeEnd);
+  const earliestStart = earliestStartDate();
+  const dateRangeError = dateRangeErrorFor(dateRangeStart, dateRangeEnd, earliestStart);
 
   const canSubmit =
     selectedCityIds.size > 0 &&
@@ -237,7 +254,10 @@ export function AnalyticsPage() {
 
             <section className="mb-4">
               <h2 className="h5 mb-1">Date range</h2>
-              <p className="text-muted small mb-3">Click a date box to open the calendar and pick the first and last day to include.</p>
+              <p className="text-muted small mb-3">
+                Click a date box to open the calendar and pick the first and last day to include. Forecasts are kept
+                for {FORECAST_RETENTION_DAYS} days, so the earliest start date is {earliestStart}.
+              </p>
               <div className="row g-2">
                 <div className="col-sm-6">
                   <label className="form-label fw-semibold" htmlFor="analytics-date-start">
@@ -248,6 +268,7 @@ export function AnalyticsPage() {
                     type="date"
                     className="form-control form-control-lg"
                     value={dateRangeStart}
+                    min={earliestStart}
                     onClick={openDatePicker}
                     onChange={(event) => setDateRangeStart(event.target.value)}
                   />
@@ -261,6 +282,7 @@ export function AnalyticsPage() {
                     type="date"
                     className="form-control form-control-lg"
                     value={dateRangeEnd}
+                    min={dateRangeStart || earliestStart}
                     onClick={openDatePicker}
                     onChange={(event) => setDateRangeEnd(event.target.value)}
                   />

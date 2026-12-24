@@ -348,10 +348,13 @@ namespace WeatherUserActions.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RatingId"));
 
+                    b.Property<int>("CitySiteId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("ForecastId")
+                    b.Property<int?>("ForecastId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("UpdatedAt")
@@ -367,10 +370,13 @@ namespace WeatherUserActions.Migrations
 
                     b.HasKey("RatingId");
 
+                    b.HasIndex("CitySiteId");
+
                     b.HasIndex("ForecastId");
 
                     b.HasIndex("UserId", "ForecastId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[ForecastId] IS NOT NULL");
 
                     b.ToTable("Ratings");
                 });
@@ -527,17 +533,24 @@ namespace WeatherUserActions.Migrations
 
             modelBuilder.Entity("WeatherUserActions.Models.Rating", b =>
                 {
+                    b.HasOne("WeatherUserActions.Models.CitySite", "CitySite")
+                        .WithMany("Ratings")
+                        .HasForeignKey("CitySiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("WeatherUserActions.Models.Forecast", "Forecast")
                         .WithMany("Ratings")
                         .HasForeignKey("ForecastId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("WeatherUserActions.Models.User", "User")
                         .WithMany("Ratings")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("CitySite");
 
                     b.Navigation("Forecast");
 
@@ -600,6 +613,8 @@ namespace WeatherUserActions.Migrations
             modelBuilder.Entity("WeatherUserActions.Models.CitySite", b =>
                 {
                     b.Navigation("Forecasts");
+
+                    b.Navigation("Ratings");
 
                     b.Navigation("UserCitySites");
                 });

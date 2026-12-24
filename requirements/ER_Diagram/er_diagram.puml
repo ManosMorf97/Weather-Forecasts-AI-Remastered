@@ -91,12 +91,14 @@ entity "Rating" as rating {
   * rating_id : INT <<PK>>
   --
   user_id : INT <<FK>>
-  forecast_id : INT <<FK>>
+  forecast_id : INT <<FK>> (nullable)
+  citysite_id : INT <<FK>>
   value : INT
   created_at : DATETIME
   updated_at : DATETIME
   ..
   unique (user_id, forecast_id)
+  where forecast_id is not null
 }
 
 entity "Notification" as notification {
@@ -183,7 +185,8 @@ service ||--o{ user_service : "selected by (pending)"
 citysite ||--o{ forecast : "has data for"
 
 user     ||--o{ rating : submits
-forecast ||--o{ rating : "rated by"
+forecast |o--o{ rating : "rated by\n(on delete: set null)"
+citysite ||--o{ rating : "rating counts for\n(on delete: restrict)"
 
 user     ||--o{ notification : receives
 forecast ||--o{ notification : triggers

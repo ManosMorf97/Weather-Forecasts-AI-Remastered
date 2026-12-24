@@ -25,7 +25,7 @@ else (yes)
 endif
 
 :Validate parameters;
-if (Cities and services non-empty, valid date range within 366 days?) then (no)
+if (Cities and services non-empty, valid date range within 366 days, start within last 7 days?) then (no)
   :Return 400 (invalid date range / invalid cities / invalid services);
   note right: A1
   stop

@@ -1,3 +1,4 @@
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -140,6 +141,59 @@ namespace WeatherUserActions.Tests
             Assert.Equal(openWeatherForecastId, forecast.ForecastId);
             Assert.Equal("OpenWeather", forecast.Service);
             Assert.Equal(openWeatherTimestamp, forecast.Timestamp, TimeSpan.FromSeconds(1));
+
+            var metadata = Assert.Single(body.ServiceMetadata);
+            Assert.Equal("Athens", metadata.City);
+            Assert.Equal("OpenWeather", metadata.Service);
+            Assert.Equal(5m, metadata.AverageRating);
+            Assert.Equal(2, metadata.RatingCount);
+            Assert.True(metadata.AggregationApplicable);
+            Assert.False(metadata.IsTie);
+            Assert.False(metadata.IsUnratedSelection);
+        }
+
+        [Fact]
+        public async Task GetAggregatedForecasts_RatedForecastWasDeleted_ItsRatingsStillCountTowardTheAverage()
+        {
+            var uid = UniqueUid();
+            var raterA = UniqueUid();
+            var raterB = UniqueUid();
+            await SeedUserAsync(uid);
+            await SeedUserAsync(raterA);
+            await SeedUserAsync(raterB);
+            var openWeather = await SeedServiceAsync(name: "OpenWeather");
+            var weatherApi = await SeedServiceAsync(name: "WeatherAPI", apiEndpoint: "https://example2.test");
+            var cityId = await SeedCityAsync();
+            var openWeatherCitySite = await SeedCitySiteAsync(cityId, openWeather);
+            var weatherApiCitySite = await SeedCitySiteAsync(cityId, weatherApi);
+            await SeedUserCitySiteAsync(uid, openWeatherCitySite);
+            await SeedUserCitySiteAsync(uid, weatherApiCitySite);
+
+            var oldOpenWeatherForecastId = await SeedForecastAsync(openWeatherCitySite, DateTime.UtcNow.AddDays(-8));
+            var upcomingOpenWeatherForecastId = await SeedForecastAsync(openWeatherCitySite, DateTime.UtcNow.AddHours(1));
+            var weatherApiForecastId = await SeedForecastAsync(weatherApiCitySite, DateTime.UtcNow.AddHours(1));
+
+            await SeedRatingAsync(raterA, oldOpenWeatherForecastId, value: 5);
+            await SeedRatingAsync(raterB, oldOpenWeatherForecastId, value: 5);
+            await SeedRatingAsync(raterA, weatherApiForecastId, value: 2);
+            await SeedRatingAsync(raterB, weatherApiForecastId, value: 2);
+
+            // The old forecast is cleaned up - its ratings must keep counting for OpenWeather.
+            await using (var deleteDb = _fixture.CreateDbContext())
+            {
+                await deleteDb.Forecasts.Where(forecast => forecast.ForecastId == oldOpenWeatherForecastId).ExecuteDeleteAsync();
+            }
+
+            await using var db = _fixture.CreateDbContext();
+            var controller = CreateController(db, FakeAppwriteAuthService.ReturningUid(uid), bearerToken: "token");
+
+            var result = await controller.GetAggregatedForecasts(CancellationToken.None);
+
+            var ok = Assert.IsType<OkObjectResult>(result.Result);
+            var body = Assert.IsType<GetAggregatedForecastsResponse>(ok.Value);
+            var forecast = Assert.Single(body.Forecasts);
+            Assert.Equal(upcomingOpenWeatherForecastId, forecast.ForecastId);
+            Assert.Equal("OpenWeather", forecast.Service);
 
             var metadata = Assert.Single(body.ServiceMetadata);
             Assert.Equal("Athens", metadata.City);
@@ -650,10 +704,15 @@ namespace WeatherUserActions.Tests
         private async Task SeedRatingAsync(string uid, int forecastId, int value)
         {
             await using var db = _fixture.CreateDbContext();
+            var citySiteId = await db.Forecasts
+                .Where(forecast => forecast.ForecastId == forecastId)
+                .Select(forecast => forecast.CitySiteId)
+                .SingleAsync();
             db.Ratings.Add(new Rating
             {
                 UserId = uid,
                 ForecastId = forecastId,
+                CitySiteId = citySiteId,
                 Value = value,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,

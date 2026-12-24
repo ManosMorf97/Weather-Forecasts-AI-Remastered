@@ -34,8 +34,10 @@ computes the statistics, and the finished report is **emailed to the user as a P
 **Alternative Flows:**
 - **A1: Invalid parameters**
   - At step 5, if the city list is empty, the service list is empty, the start date is
-    after the end date, or the range exceeds **366 days**, the system returns `400`
-    with the specific reason. User returns to step 3.
+    after the end date, the range exceeds **366 days**, or the start date is more than
+    **7 days** ago (today in UTC counts as day 1; older forecasts are already deleted by
+    PredictionUpdater), the system returns `400` with the specific reason. User returns
+    to step 3.
 - **A2: City or service not in the user's selection**
   - At step 5, if any requested city or service is not part of the user's own
     selections, the system returns `400` (`InvalidCities` / `InvalidServices`).

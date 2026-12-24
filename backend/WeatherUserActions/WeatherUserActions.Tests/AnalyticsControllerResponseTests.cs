@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using WeatherUserActions.Analytics;
@@ -18,6 +18,8 @@ namespace WeatherUserActions.Tests
     {
         private static readonly DateOnly RangeStart = new(2026, 8, 1);
         private static readonly DateOnly RangeEnd = new(2026, 8, 31);
+        // "Today" for the 7-day start rule. Every range below starts on or after it.
+        private static readonly DateOnly Today = new(2026, 1, 1);
 
         [Fact]
         public async Task RequestAnalytics_MissingAuthorizationHeader_ReturnsUnauthorized()
@@ -126,6 +128,39 @@ namespace WeatherUserActions.Tests
         }
 
         [Fact]
+        public async Task RequestAnalytics_StartMoreThan7DaysAgo_ReturnsBadRequest()
+        {
+            var controller = CreateController(
+                FakeAppwriteAuthService.ReturningUid("uid-1"),
+                FakeAnalyticsRepository.ReturningScope([1], [1]),
+                bearerToken: "token");
+
+            // Forecasts this old are already deleted, so the report would miss that day.
+            var result = await controller.RequestAnalytics(
+                new RequestAnalyticsRequest([1], [1], Today.AddDays(-7), Today),
+                CancellationToken.None);
+
+            var problem = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        }
+
+        [Fact]
+        public async Task RequestAnalytics_StartOnOldestKeptDay_IsAccepted()
+        {
+            var controller = CreateController(
+                FakeAppwriteAuthService.ReturningUid("uid-1"),
+                FakeAnalyticsRepository.ReturningScope([1], [1]),
+                bearerToken: "token");
+
+            // Today plus the 6 days before it = the 7 days of forecasts that are kept.
+            var result = await controller.RequestAnalytics(
+                new RequestAnalyticsRequest([1], [1], Today.AddDays(-6), Today),
+                CancellationToken.None);
+
+            Assert.IsType<AcceptedResult>(result);
+        }
+
+        [Fact]
         public async Task RequestAnalytics_StartAfterEnd_ReturnsBadRequest()
         {
             var controller = CreateController(
@@ -195,6 +230,7 @@ namespace WeatherUserActions.Tests
                 repository,
                 new AnalyticsReportRenderer(),
                 new FakeEmailSender(),
+                FixedTimeProvider.On(Today),
                 NullLogger<AnalyticsService>.Instance);
 
             var controller = new AnalyticsController(service)

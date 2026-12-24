@@ -39,9 +39,25 @@ namespace WeatherUserActions.Data
                 .HasIndex(f => new { f.CitySiteId, f.Timestamp, f.Type })
                 .IsUnique();
 
-            modelBuilder.Entity<Rating>()
-                .HasIndex(r => new { r.UserId, r.ForecastId })
-                .IsUnique();
+            modelBuilder.Entity<Rating>(entity =>
+            {
+                entity.HasIndex(r => new { r.UserId, r.ForecastId })
+                    .IsUnique();
+
+                // Deleting old forecasts must not lose their ratings - the rating stays, unlinked.
+                entity.HasOne(rating => rating.Forecast)
+                    .WithMany(forecast => forecast.Ratings)
+                    .HasForeignKey(rating => rating.ForecastId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                // Restrict, not Cascade: CitySite already reaches Rating via Forecast (Cascade then
+                // SET NULL), and SQL Server rejects two cascade paths into one table. Deleting a
+                // CitySite therefore means deleting its ratings first, in the same transaction.
+                entity.HasOne(rating => rating.CitySite)
+                    .WithMany(citySite => citySite.Ratings)
+                    .HasForeignKey(rating => rating.CitySiteId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
             modelBuilder.Entity<Forecast>(entity =>
             {
