@@ -1,10 +1,11 @@
 name: CI/CD
 
+# main-oracle runs CI only (build + test). Every deploy job also checks the branch is main.
 on:
   push:
-    branches: [main]
+    branches: [main, main-oracle]
   pull_request:
-    branches: [main]
+    branches: [main, main-oracle]
 
 jobs:
   # Decide which backend(s) changed so each build job only runs when relevant.
@@ -75,7 +76,7 @@ jobs:
   # Only on push to main, and only after the CI job above passed.
   deploy-weatheruseractions:
     needs: weatheruseractions
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     concurrency: deploy-weatheruseractions
     env:
@@ -197,7 +198,7 @@ jobs:
   # the next schedule tick starts a pod with the new image.
   deploy-predictionupdater:
     needs: predictionupdater
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     concurrency: deploy-predictionupdater
     env:
@@ -319,7 +320,7 @@ jobs:
   # Only on push to main, and only after the CI job above passed.
   deploy-weatherappuserinterface:
     needs: weatherappuserinterface
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     concurrency: deploy-weatherappuserinterface
     env:
@@ -389,7 +390,7 @@ jobs:
   # exposed (the ingress-nginx controller in deploy-ingress is HTTP only).
   deploy-mssql:
     needs: changes
-    if: ${{ github.event_name == 'push' && needs.changes.outputs.mssql == 'true' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mssql == 'true' }}
     runs-on: ubuntu-latest
     # Never run two mssql deploys at once; a newer push waits for the running one to finish.
     concurrency: deploy-mssql
@@ -435,7 +436,7 @@ jobs:
   # SQL Server stays internal.
   deploy-ingress:
     needs: changes
-    if: ${{ github.event_name == 'push' && needs.changes.outputs.ingress == 'true' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.ingress == 'true' }}
     runs-on: ubuntu-latest
     concurrency: deploy-ingress
 
